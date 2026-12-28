@@ -1,33 +1,41 @@
-name: Build PainSell
+name: Build Plugin
 
 on:
-  workflow_dispatch:
   push:
-    branches: [ main ]
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Unzip source
-        run: unzip -o PainSell*.zip -d .
+      - name: Unzip project
+        run: |
+          shopt -s nullglob
+          zips=(*.zip)
+          if [ ${#zips[@]} -ne 1 ]; then
+            echo "Thư mục gốc cần đúng 1 file .zip, đang có ${#zips[@]}: ${zips[*]}"
+            exit 1
+          fi
+          unzip -o "${zips[0]}" -d project
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          distribution: 'temurin'
+          cache: 'maven'
 
       - name: Build with Maven
-        run: mvn -B -ntp -f PainSell/pom.xml clean package
+        run: |
+          pom=$(find project -name pom.xml | head -n 1)
+          mvn -B -f "$pom" clean package
 
-      - name: Upload JAR
+      - name: Upload JAR artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PainSell-plugin
-          path: PainSell/target/PainSell-*.jar
+          name: plugin-jar
+          path: project/**/target/*.jar
           if-no-files-found: error
